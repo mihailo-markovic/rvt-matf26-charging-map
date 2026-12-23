@@ -153,4 +153,3 @@ projekta**, pa onda kucati samo `npm ...`:
 | `This site can't be reached` za `*.localhost` | Koristite Chrome ili Firefox |
 | Browser preuzima `index.html` umesto da ga prikaže | Fajl je postavljen bez `ContentType: "text/html"` |
 | Serverless ispisuje *deprecation* upozorenja | Očekivano za Serverless v3, bezopasno |
-# rvt-matf26-charging-map
