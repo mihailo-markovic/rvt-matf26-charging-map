@@ -5,25 +5,55 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>EV punjači u Srbiji</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <header>
+     <header>
       <h1>EV punjači u Srbiji</h1>
+
       <form id="search">
-        <input id="town" type="text" placeholder="Grad, npr. Beograd" value="Beograd" />
-        <button>Pretraži</button>
+        <input
+          id="town"
+          type="text"
+          placeholder="Grad (ostavi prazno za celu Srbiju)"
+        />
+        <button type="submit">Pretraži</button>
       </form>
+
+      <section id="filters">
+        <label>
+          <input id="verified" type="checkbox" />
+          Samo verifikovani punjači
+        </label>
+
+        <div class="min-points-row">
+          <label for="minPoints">Minimalan broj priključaka:</label>
+          <input
+            id="minPoints"
+            type="number"
+            min="1"
+            step="1"
+            value="1"
+          />
+        </div>
+      </section>
+
       <p id="status"></p>
     </header>
 
     <main id="map"></main>
 
     <footer>
-      Podaci: <a href="https://openchargemap.org" target="_blank" rel="noopener">Open Charge Map</a>
+      Podaci:
+      <a href="https://openchargemap.org" target="_blank" rel="noopener">
+        Open Charge Map
+      </a>
     </footer>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -1,34 +1,50 @@
-// The page doesn't know where the API is: it comes from the address, ?api=http://...
 const API_URL = new URLSearchParams(location.search).get("api");
 const SERBIA_CENTER = [44.0165, 21.0059];
 
 const status = document.querySelector("#status");
+const townInput = document.querySelector("#town");
+const verifiedInput = document.querySelector("#verified");
+const minPointsInput = document.querySelector("#minPoints");
 
-// The map of Serbia, with OpenStreetMap tiles. The markers go into one group, so they are easy to clear.
 const map = L.map("map").setView(SERBIA_CENTER, 7);
+
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors",
 }).addTo(map);
-const markers = L.layerGroup().addTo(map);
 
-// TODO: the popup for one charger: naziv, adresa, grad i poštanski broj, broj priključaka, verifikovan, ID.
-//       Write "N/A" when a value is missing. Use textContent, not innerHTML: the text comes from OCM.
-// const popupFor = (charger) => { ... };
+const markers = L.markerClusterGroup({
+  showCoverageOnHover: false,
+  spiderfyOnMaxZoom: true,
+  maxClusterRadius: 80
+}).addTo(map);
 
-// TODO: one marker per charger, L.marker([latitude, longitude]).bindPopup(...).addTo(markers),
-//       zoom the map to them (map.fitBounds) and write "Prikazano N punjača" into status.
-// const showChargers = (data) => { ... };
-const orNA = (value) => (value === undefined || value === null || value === "" ? "N/A" : value);
+let allChargers = [];
+
+const orNA = (value) =>
+  value === undefined || value === null || value === ""
+    ? "N/A"
+    : value;
 
 const popupFor = (charger) => {
   const popup = document.createElement("div");
+
   const rows = [
     ["Naziv", orNA(charger.title)],
     ["Adresa", orNA(charger.addressLine1)],
-    ["Grad", `${orNA(charger.townRaw ?? charger.town)}, ${orNA(charger.postcode)}`],
-    ["Verifikovan",charger.isRecentlyVerified === undefined ? "N/A" : charger.isRecentVerified ? "Da" : "Ne"],
-    ["Broj prikljucaka", orNA(charger.numberOfPoints)],
-    ["ID", orNA(charger.chargerId)]
+    [
+      "Grad",
+      `${orNA(charger.townRaw ?? charger.town)}, ${orNA(charger.postcode)}`,
+    ],
+    [
+      "Verifikovan",
+      charger.isRecentlyVerified === undefined
+        ? "N/A"
+        : charger.isRecentlyVerified
+          ? "Da"
+          : "Ne",
+    ],
+    ["Broj priključaka", orNA(charger.numberOfPoints)],
+    ["ID", orNA(charger.chargerId)],
   ];
 
   for (const [label, value] of rows) {
@@ -36,38 +52,94 @@ const popupFor = (charger) => {
     row.textContent = `${label}: ${value}`;
     popup.append(row);
   }
+
   return popup;
-}
-const showChargers = (data) => {
-  markers.clearLayers();
-  for(const charger of data.chargers){
-    L.marker([charger.latitude, charger.longitude]).bindPopup(popupFor(charger)).addTo(markers)
-  }
-  if (data.count > 0){
-    map.fitBounds(data.chargers.map((charger)=> [charger.latitude, charger.longitude]), {padding: [40, 40]})
-  }
-  status.textContent = `Prikazano ${data.count} punjaca`;
 };
 
+const filterChargers = () => {
+  const onlyVerified = verifiedInput.checked;
+  const minPoints = Number(minPointsInput.value);
+
+  return allChargers.filter((charger) => {
+    const verified =
+      !onlyVerified || charger.isRecentlyVerified === true;
+
+    const enoughPoints =
+      Number(charger.numberOfPoints || 0) >= minPoints;
+
+    return verified && enoughPoints;
+  });
+};
+
+const showChargers = (chargers) => {
+  markers.clearLayers();
+
+  for (const charger of chargers) {
+    L.marker([charger.latitude, charger.longitude])
+      .bindPopup(popupFor(charger))
+      .addTo(markers);
+  }
+
+  if (chargers.length > 0) {
+    map.fitBounds(
+      chargers.map((charger) => [
+        charger.latitude,
+        charger.longitude,
+      ]),
+      { padding: [40, 40] }
+    );
+  } else {
+    map.setView(SERBIA_CENTER, 7);
+  }
+
+  status.textContent = `Prikazano ${chargers.length} od ${allChargers.length} punjača`;
+};
+
+const applyFilters = () => {
+  const filteredChargers = filterChargers();
+  showChargers(filteredChargers);
+};
 
 const loadChargers = async (town) => {
-  const response = await fetch(`${API_URL}/chargers?${new URLSearchParams({town})}`);
-  const data = await response.json();
-  if(!response.ok){
-    throw new Error(data.error);
+  const params = new URLSearchParams();
+
+  if (town.trim()) {
+    params.set("town", town.trim());
   }
-  showChargers(data);
+
+  const url = `${API_URL}/chargers${params.toString() ? `?${params}` : ""}`;
+
+  status.textContent = "Učitavanje punjača...";
+
+  const response = await fetch(url);
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Greška prilikom učitavanja punjača.");
+  }
+
+  allChargers = data.chargers;
+  applyFilters();
 };
-
-
 
 document.querySelector("#search").addEventListener("submit", (event) => {
   event.preventDefault();
-  loadChargers(document.querySelector("#town").value).catch((error) => {
-    status.textContent = `Greška: ${error.message}. Detalji su u konzoli browsera.`;
+
+  loadChargers(townInput.value).catch((error) => {
+    status.textContent = `Greška: ${error.message}`;
+    console.error(error);
   });
 });
 
+verifiedInput.addEventListener("change", applyFilters);
+minPointsInput.addEventListener("change", applyFilters);
+
 if (!API_URL) {
-  status.textContent = "Dodaj ?api=<URL iz npm run url> na kraj adrese stranice.";
+  status.textContent =
+    "Dodaj ?api=<URL iz npm run url> na kraj adrese stranice.";
+} else {
+  loadChargers("").catch((error) => {
+    status.textContent = `Greška: ${error.message}`;
+    console.error(error);
+  });
 }

@@ -10,12 +10,39 @@ def handler(event, context):
     #       and normalize it exactly the way sync_chargers did when writing.
     # TODO: Query the table's GSI for that town. Not a Scan: it would read the whole table.
     # TODO: return json_response(200, {...}) with the chargers and how many there are
-    town = normalize_town((event.get("queryStringParameters") or {}).get("town"))
-    if not town: 
-        return json_response(400, {"error": "Add town=<town_name> to the address, for example "})
+    query_params = event.get("queryStringParameters") or {}
+    town = normalize_town(query_params.get("town"))
 
-    result = table.query(IndexName="TownIndex", KeyConditionExpression=Key("town").eq(town))
-    print(f"Town {town!r} Count: {result['Count']} ScannedCount: {result['ScannedCount']}")
-    return json_response(200, {"town": town, "count": result['Count'], "chargers": result['Items']})
+    if town:
+        result = table.query(
+            IndexName="TownIndex",
+            KeyConditionExpression=Key("town").eq(town)
+        )
+        chargers = result["Items"]
 
-    raise NotImplementedError
+        while "LastEvaluatedKey" in result:
+            result = table.query(
+                IndexName="TownIndex",
+                KeyConditionExpression=Key("town").eq(town),
+                ExclusiveStartKey=result["LastEvaluatedKey"]
+            )
+            chargers.extend(result["Items"])
+
+    else:
+        result = table.scan()
+        chargers = result["Items"]
+
+        while "LastEvaluatedKey" in result:
+            result = table.scan(
+                ExclusiveStartKey=result["LastEvaluatedKey"]
+            )
+            chargers.extend(result["Items"])
+
+    return json_response(
+        200,
+        {
+            "town": town if town else "Srbija",
+            "count": len(chargers),
+            "chargers": chargers
+        }
+    )
